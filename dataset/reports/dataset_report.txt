@@ -1,0 +1,30 @@
+=== GVLiD DATASET AUDIT AND PREPROCESSING REPORT ===
+
+Original Dataset Size: 3477 images
+Valid Image Count: 3477
+Invalid Image Count: 0
+
+--- CLASS DISTRIBUTION ---
+  Healthy: 1109 images (31.90%)
+  ESCA: 888 images (25.54%)
+  Black Rot: 808 images (23.24%)
+  Leaf Blight: 672 images (19.33%)
+
+--- IMAGE RESOLUTION & CHANNELS ---
+  1080x1080 (3 channels): 3477 images
+
+--- DUPLICATE AUDIT ---
+  Exact Duplicate Images: 1514 images in 446 groups
+  Near-Duplicate Image Pairs: 3732 pairs
+
+--- GROUP-AWARE SPLIT DISTRIBUTION ---
+  Train Set: 2434 images (70.00%)
+  Validation Set: 522 images (15.01%)
+  Internal Test Set: 521 images (14.98%)
+
+--- SPLIT BREAKDOWN BY CLASS ---
+Class           Train      Val        Test       Total
+Black Rot       584        128        96         808       
+ESCA            626        134        128        888       
+Healthy         760        166        183        1109      
+Leaf Blight     464        94         114        672       

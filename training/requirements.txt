@@ -1,0 +1,13 @@
+# Deep Learning
+tensorflow==2.18.0
+
+# Data processing
+numpy
+pandas
+
+# Machine learning metrics
+scikit-learn
+
+# Visualization
+matplotlib
+seaborn

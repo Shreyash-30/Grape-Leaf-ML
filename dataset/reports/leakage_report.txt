@@ -1,0 +1,21 @@
+=== DATA LEAKAGE ANALYSIS REPORT ===
+
+Total Images Analyzed: 3477
+Valid Images: 3477
+Invalid Images: 0
+
+--- LEAKAGE RISKS IDENTIFIED & PREVENTED ---
+1. Exact Duplicate Leakage:
+   - Total exact duplicate entries: 1514 across 446 duplicate groups.
+   - Mitigation: Connected component content-grouping ensures ALL exact duplicates reside in the SAME split.
+
+2. Near-Duplicate (Perceptual) Leakage:
+   - Total near-duplicate pairs identified: 3732 (pHash distance <= 6).
+   - Mitigation: Graph connected components merged near-duplicates into identical atomic clusters.
+
+3. Metadata / Vineyard Leakage:
+   - Analysis revealed exact duplicates span across multiple Vineyard IDs in metadata.json.
+   - Grouping by Image Content Clusters prevents duplicate images from appearing in both train and evaluation sets.
+
+Cluster Leakage Across Splits: 0 clusters
+VERIFICATION RESULT: PASSED! Zero duplicate/near-duplicate leakage across Train, Validation, and Test.

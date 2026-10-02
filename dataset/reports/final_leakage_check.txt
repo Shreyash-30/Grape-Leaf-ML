@@ -1,0 +1,17 @@
+=== FINAL LEAKAGE VERIFICATION ===
+
+A. SHA-256 Overlap Check: PASS
+   Train ∩ Val: 0
+   Train ∩ Test: 0
+   Val ∩ Test: 0
+
+B. Content-Cluster Overlap Check: PASS
+   Train ∩ Val: 0
+   Train ∩ Test: 0
+   Val ∩ Test: 0
+
+C. Validation/Test Class Diversity: PASS
+   Validation Classes: 4/4
+   Test Classes: 4/4
+
+OVERALL RESULT: PASS

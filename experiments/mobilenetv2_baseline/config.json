@@ -1,0 +1,11 @@
+{
+    "model_name": "mobilenetv2_baseline",
+    "input_size": [
+        224,
+        224
+    ],
+    "pretrained": "imagenet",
+    "total_parameters": 2592068,
+    "trainable_parameters": 331524,
+    "non_trainable_parameters": 2260544
+}

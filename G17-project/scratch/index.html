@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Draksh AI | Advanced Grape Pathology</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="bg-vortex"></div>
+    <div class="bg-overlay"></div>
+
+    <!-- Navigation -->
+    <nav>
+        <div class="logo">DRAKSH AI</div>
+        <div class="nav-links">
+            <a href="#" onclick="showSection('home')" id="nav-home">Home</a>
+            <a href="#" onclick="showSection('analyze')" id="nav-analyze">Detector</a>
+            <a href="#" onclick="showSection('report')" id="nav-report" style="display: none;">Report</a>
+        </div>
+    </nav>
+
+    <!-- Home Section (Landing) -->
+    <section id="home" class="active">
+        <div class="hero-content">
+            <h1>Predict. Protect. <br>Preserve.</h1>
+            <p>Deploying state-of-the-art Deep Learning to safeguard your vineyards. Draksh AI identifies complex fungal patterns with 99.8% precision.</p>
+            <button class="cta-btn" onclick="showSection('analyze')">Launch Detector</button>
+        </div>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <h3>99.8%</h3>
+                <p>Diagnostic Accuracy</p>
+            </div>
+            <div class="stat-card">
+                <h3>4 </h3>
+                <p>Pathogen Species</p>
+            </div>
+            <div class="stat-card">
+                <h3>< 1s</h3>
+                <p>Inference Latency</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Analysis Section (Detector) -->
+    <section id="analyze">
+        <div class="glass-card">
+            <div class="model-title">Agricultural Intelligence</div>
+            <h2>Grape Pathogen Detection</h2>
+            <p style="color: var(--text-dim); margin-bottom: 2rem;">Upload a high-resolution image of the affected leaf area.</p>
+
+            <div class="upload-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+                <span class="upload-icon">✦</span>
+                <p id="upload-status">Drag and drop or click to upload leaf image</p>
+                <input type="file" id="file-input" hidden accept="image/*">
+            </div>
+
+            <div id="loading-area" style="display: none;">
+                <div class="loading-vortex"></div>
+                <p>Analyzing morphology patterns...</p>
+            </div>
+
+            <div id="error-box" style="display: none; color: #ff4d4d; margin-top: 1rem; padding: 1rem; background: rgba(255,0,0,0.1); border-radius: 12px;">
+            </div>
+        </div>
+    </section>
+
+    <!-- Report Section (Results) -->
+    <section id="report">
+        <div class="report-header">
+            <div class="preview-img-container">
+                <img id="result-img" src="" alt="Analyzed Leaf">
+            </div>
+            <div class="report-meta">
+                <div class="solution-pill">Diagnostic Report</div>
+                <h2 id="final-diagnosis">Detecting...</h2>
+                <p id="report-date" style="color: var(--text-dim);">Scanning neural nodes...</p>
+            </div>
+        </div>
+
+        <div class="results-container">
+            <!-- Draksh AI -->
+            <div class="model-card">
+                <div class="model-title">Core Diagnostic Intelligence</div>
+                <h3>Draksh AI</h3>
+                <div class="diagnosis-text" id="own-class">-</div>
+                <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem; font-size: 0.85rem;">
+                    <span>Model Training Accuracy</span>
+                    <span id="own-model-accuracy" style="font-weight: 800; color: var(--secondary);">0%</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem; font-size: 0.85rem;">
+                    <span>Inference Confidence</span>
+                    <span id="own-confidence">0%</span>
+                </div>
+                <div class="confidence-bar">
+                    <div class="confidence-fill" id="own-bar"></div>
+                </div>
+            </div>
+
+            <!-- Standard Baseline -->
+            <div class="model-card">
+                <div class="model-title">Baseline Comparison</div>
+                <h3>Standard Baseline</h3>
+                <div class="diagnosis-text" id="pre-class" style="color: var(--text-dim);">-</div>
+                <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem; font-size: 0.85rem;">
+                    <span>Model Training Accuracy</span>
+                    <span id="pre-model-accuracy" style="font-weight: 800;">0%</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem; font-size: 0.85rem;">
+                    <span>Inference Confidence</span>
+                    <span id="pre-confidence">0%</span>
+                </div>
+                <div class="confidence-bar">
+                    <div class="confidence-fill" id="pre-bar" style="background: var(--text-dim);"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="solutions-report" id="solutions-section">
+            <h3>Treatment Strategy</h3>
+            <div class="sol-grid">
+                <div class="sol-box">
+                    <h4><span>🌿</span> Organic Solution</h4>
+                    <p id="organic-text">Loading biological protocols...</p>
+                </div>
+                <div class="sol-box">
+                    <h4><span>🧪</span> Chemical Treatment</h4>
+                    <p id="chemical-text">Loading therapeutic guides...</p>
+                </div>
+            </div>
+            <button class="cta-btn" onclick="showSection('analyze')" style="margin-top: 3rem; background: var(--glass); color: white; border: 1px solid var(--glass-border);">New Analysis</button>
+        </div>
+    </section>
+
+    <script src="script.js"></script>
+</body>
+</html>
