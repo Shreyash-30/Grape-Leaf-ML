@@ -1,135 +1,95 @@
+import argparse
 import os
-import json
-import traceback
-import pandas as pd
-import tensorflow as tf
-from config import Config
-from utils.seed import set_seed
-from data.dataset import load_manifests, calculate_class_weights, build_tf_dataset
-from models.factory import build_model
-from engine.trainer import train_model
-from evaluation.evaluator import evaluate_model
-import matplotlib.pyplot as plt
+from datetime import datetime, timezone
+from pathlib import Path
 
-def plot_curves(history_dfs, out_path):
-    plt.figure(figsize=(12, 4))
-    
-    plt.subplot(1, 2, 1)
-    for i, df in enumerate(history_dfs):
-        plt.plot(df['loss'], label=f'Train Loss S{i+1}')
-        plt.plot(df['val_loss'], label=f'Val Loss S{i+1}')
-    plt.title('Loss')
-    plt.legend()
-    
-    plt.subplot(1, 2, 2)
-    for i, df in enumerate(history_dfs):
-        plt.plot(df['accuracy'], label=f'Train Acc S{i+1}')
-        plt.plot(df['val_accuracy'], label=f'Val Acc S{i+1}')
-    plt.title('Accuracy')
-    plt.legend()
-    
-    plt.tight_layout()
-    plt.savefig(out_path, dpi=300)
-    plt.close()
+from config import Config
+from configs.experiment_config import ExperimentConfig
+from data.dataset import calculate_class_weights, scan_images, split_source_images
+
+
+CNN_MODELS = ("resnet50v2", "mobilenetv2", "efficientnetb2")
+MODELS = (*CNN_MODELS, "swintiny", "efficientnet_swin")
+FUSIONS = ("cross_attention", "pooled", "multiscale_pool", "fine_only", "coarse_only")
+
+
+def get_experiments(model, hybrid_fusion=None, cnn_unfreeze=0):
+    models = MODELS if model == "all" else (model,)
+    experiments = []
+    for name in models:
+        if name == "efficientnet_swin":
+            fusions = (hybrid_fusion,) if hybrid_fusion else FUSIONS[:3] if model == "all" else FUSIONS[:1]
+            experiments.extend(
+                ExperimentConfig(f"{name}_{fusion}", name, hybrid_fusion=fusion) for fusion in fusions
+            )
+        else:
+            experiments.append(ExperimentConfig(
+                name, name, trainable_backbone_layers=cnn_unfreeze if name in CNN_MODELS else 0
+            ))
+    return experiments
+
 
 def main():
-    try:
-        set_seed(Config.SEED)
-        os.makedirs(Config.EXPERIMENTS_DIR, exist_ok=True)
-        
-        print("=== SMOKE TEST & DATASET VALIDATION ===")
-        train_df, val_df, test_df = load_manifests(Config)
-        print("Validation passed. Total images:", len(train_df) + len(val_df) + len(test_df))
-        
-        class_weights = calculate_class_weights(train_df, Config)
-        print("Class weights:", class_weights)
-        
-        results = []
-        
-        # === EXPERIMENT 1: MobileNetV2 ===
-        print("\n=== EXPERIMENT 1: MobileNetV2 Baseline ===")
-        exp_dir = os.path.join(Config.EXPERIMENTS_DIR, "mobilenetv2_baseline")
-        os.makedirs(exp_dir, exist_ok=True)
-        
-        model, prep_fn, metadata, base_model = build_model(Config, "mobilenetv2")
-        with open(os.path.join(exp_dir, "config.json"), "w") as f:
-            json.dump(metadata, f, indent=4)
-            
-        train_ds = build_tf_dataset(train_df, Config, prep_fn, is_training=True)
-        val_ds = build_tf_dataset(val_df, Config, prep_fn, is_training=False)
-        test_ds = build_tf_dataset(test_df, Config, prep_fn, is_training=False)
-        
-        print(f"Model: {metadata['model_name']} | Params: {metadata['total_parameters']}")
-        
-        print("Training Stage 1...")
-        train_model(model, train_ds, val_ds, Config, class_weights, exp_dir, learning_rate=1e-3, epochs=Config.MAX_EPOCHS, stage="stage1")
-        
-        model.load_weights(os.path.join(exp_dir, "best_model_stage1.keras"))
-        
-        print("Evaluating...")
-        res = evaluate_model(model, test_ds, test_df, Config, exp_dir, metadata)
-        results.append(res)
-        
-        hist_df = pd.read_csv(os.path.join(exp_dir, "history_stage1.csv"))
-        plot_curves([hist_df], os.path.join(exp_dir, "training_curves.png"))
-        
-        with open(os.path.join(exp_dir, "metrics.json"), "w") as f:
-            json.dump(res, f, indent=4)
-            
-        # === EXPERIMENT 2: ResNet50V2 ===
-        print("\n=== EXPERIMENT 2: ResNet50V2 Baseline ===")
-        exp_dir = os.path.join(Config.EXPERIMENTS_DIR, "resnet50v2_baseline")
-        os.makedirs(exp_dir, exist_ok=True)
-        
-        model, prep_fn, metadata, base_model = build_model(Config, "resnet50v2")
-        with open(os.path.join(exp_dir, "config.json"), "w") as f:
-            json.dump(metadata, f, indent=4)
-            
-        train_ds = build_tf_dataset(train_df, Config, prep_fn, is_training=True)
-        val_ds = build_tf_dataset(val_df, Config, prep_fn, is_training=False)
-        test_ds = build_tf_dataset(test_df, Config, prep_fn, is_training=False)
-        
-        print("Training Stage 1 (Frozen Backbone)...")
-        hist1 = train_model(model, train_ds, val_ds, Config, class_weights, exp_dir, learning_rate=1e-3, epochs=Config.MAX_EPOCHS, stage="stage1")
-        
-        print("Training Stage 2 (Fine-tuning last 20 layers)...")
-        model.load_weights(os.path.join(exp_dir, "best_model_stage1.keras"))
-        
-        base_model.trainable = True
-        for layer in base_model.layers[:-Config.FINE_TUNE_LAYERS]:
-            layer.trainable = False
-            
-        hist2 = train_model(model, train_ds, val_ds, Config, class_weights, exp_dir, learning_rate=1e-5, epochs=len(hist1.history['loss']) + Config.MAX_EPOCHS, initial_epoch=len(hist1.history['loss']), stage="stage2")
-        
-        best_stage = "stage2" if os.path.exists(os.path.join(exp_dir, "best_model_stage2.keras")) else "stage1"
-        model.load_weights(os.path.join(exp_dir, f"best_model_{best_stage}.keras"))
-        
-        metadata['trainable_parameters'] = int(sum([tf.keras.backend.count_params(w) for w in model.trainable_weights]))
-        metadata['non_trainable_parameters'] = int(sum([tf.keras.backend.count_params(w) for w in model.non_trainable_weights]))
-        
-        print("Evaluating...")
-        res = evaluate_model(model, test_ds, test_df, Config, exp_dir, metadata)
-        results.append(res)
-        
-        h1 = pd.read_csv(os.path.join(exp_dir, "history_stage1.csv"))
-        h2 = pd.read_csv(os.path.join(exp_dir, "history_stage2.csv"))
-        plot_curves([h1, h2], os.path.join(exp_dir, "training_curves.png"))
-        
-        with open(os.path.join(exp_dir, "metrics.json"), "w") as f:
-            json.dump(res, f, indent=4)
-            
-        # === COMPARISON ===
-        comp_df = pd.DataFrame(results)
-        comp_df.to_csv(os.path.join(Config.EXPERIMENTS_DIR, "baseline_comparison.csv"), index=False)
-        with open(os.path.join(Config.EXPERIMENTS_DIR, "baseline_comparison.txt"), "w") as f:
-            f.write("=== BASELINE COMPARISON ===\n")
-            f.write(comp_df.to_string())
-            
-        print("\nBASELINE TRAINING COMPLETE")
-    except Exception as e:
-        print("\nBASELINE TRAINING INCOMPLETE")
-        print(f"Error: {str(e)}")
-        traceback.print_exc()
+    parser = argparse.ArgumentParser(description="Train and compare grape leaf classifiers.")
+    parser.add_argument("--model", choices=(*MODELS, "all"), default="all")
+    parser.add_argument("--hybrid-fusion", choices=FUSIONS)
+    parser.add_argument("--cnn-unfreeze", type=int, choices=(0, 20), default=0)
+    parser.add_argument("--farm-data", type=Path, help="External test folder with one subfolder per class")
+    parser.add_argument("--epochs", type=int, default=Config.MAX_EPOCHS)
+    parser.add_argument("--seed", type=int, default=Config.SEED)
+    parser.add_argument("--audit-only", action="store_true", help="Check image files and splits without TensorFlow")
+    args = parser.parse_args()
+    if args.epochs < 1:
+        parser.error("--epochs must be positive")
 
-if __name__ == '__main__':
+    config = Config()
+    config.SEED = args.seed
+    config.MAX_EPOCHS = args.epochs
+    source = scan_images(config.DATASET_ROOT, config.CLASS_MAPPING, require_source_id=True)
+    train_df, val_df, test_df = split_source_images(source, config.SEED)
+    splits = {"train": train_df, "validation": val_df, "source_test": test_df}
+    farm_df = None
+    if args.farm_data:
+        farm_df = scan_images(args.farm_data, config.CLASS_MAPPING)
+        overlap = farm_df["sha256"].isin(source["sha256"]) | farm_df["source_id"].isin(source["source_id"])
+        if overlap.any():
+            parser.error(f"{overlap.sum()} farm images share a file hash or source ID with the source dataset")
+        if (farm_df.groupby("sha256")["final_class"].nunique() > 1).any():
+            parser.error("Identical farm images occur under multiple labels")
+        farm_df = farm_df.drop_duplicates("sha256")
+        splits["farm_test"] = farm_df
+
+    print(f"Source inventory: {len(source)} images")
+    for name, frame in splits.items():
+        print(f"{name}: {len(frame)} images, {frame['final_class'].value_counts().to_dict()}")
+        if "group_id" in frame:
+            print(f"  Source groups: {frame['group_id'].nunique()}")
+    if args.audit_only:
+        return
+
+    # TensorFlow Swin uses the same legacy Keras runtime as the surrounding model.
+    os.environ["TF_USE_LEGACY_KERAS"] = "1"
+    import pandas as pd
+    import tensorflow as tf
+    from experiment import run_experiment
+    from utils.seed import set_seed
+
+    run_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    config.EXPERIMENTS_DIR = config.EXPERIMENTS_DIR / run_id
+    config.EXPERIMENTS_DIR.mkdir(parents=True)
+    for name, frame in splits.items():
+        frame.to_csv(config.EXPERIMENTS_DIR / f"{name}.csv", index=False)
+
+    class_weights = calculate_class_weights(train_df, config)
+    results = []
+    for experiment in get_experiments(args.model, args.hybrid_fusion, args.cnn_unfreeze):
+        tf.keras.backend.clear_session()
+        set_seed(config.SEED)
+        metrics = run_experiment(config, experiment, train_df, val_df, test_df, farm_df, class_weights)
+        results.append({**metrics, "seed": config.SEED, "max_epochs": config.MAX_EPOCHS})
+        pd.DataFrame(results).to_csv(config.EXPERIMENTS_DIR / "comparison.csv", index=False)
+    print(f"Results: {config.EXPERIMENTS_DIR}")
+
+
+if __name__ == "__main__":
     main()
