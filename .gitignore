@@ -1,3 +1,4 @@
 .venv/
 __pycache__/
 /experiments/
+/G17-project/scratch/own_model.h5
