@@ -36,15 +36,20 @@ def main():
     parser.add_argument("--cnn-unfreeze", type=int, choices=(0, 20), default=0)
     parser.add_argument("--farm-data", type=Path, help="External test folder with one subfolder per class")
     parser.add_argument("--epochs", type=int, default=Config.MAX_EPOCHS)
+    parser.add_argument("--batch-size", type=int, default=Config.BATCH_SIZE,
+                        help=f"Images per batch for all models (default: {Config.BATCH_SIZE})")
     parser.add_argument("--seed", type=int, default=Config.SEED)
     parser.add_argument("--audit-only", action="store_true", help="Check image files and splits without TensorFlow")
     args = parser.parse_args()
     if args.epochs < 1:
         parser.error("--epochs must be positive")
+    if args.batch_size < 1:
+        parser.error("--batch-size must be positive")
 
     config = Config()
     config.SEED = args.seed
     config.MAX_EPOCHS = args.epochs
+    config.BATCH_SIZE = args.batch_size
     source = scan_images(config.DATASET_ROOT, config.CLASS_MAPPING, require_source_id=True)
     train_df, val_df, test_df = split_source_images(source, config.SEED)
     splits = {"train": train_df, "validation": val_df, "source_test": test_df}
@@ -86,7 +91,8 @@ def main():
         tf.keras.backend.clear_session()
         set_seed(config.SEED)
         metrics = run_experiment(config, experiment, train_df, val_df, test_df, farm_df, class_weights)
-        results.append({**metrics, "seed": config.SEED, "max_epochs": config.MAX_EPOCHS})
+        results.append({**metrics, "seed": config.SEED, "max_epochs": config.MAX_EPOCHS,
+                        "batch_size": config.BATCH_SIZE})
         pd.DataFrame(results).to_csv(config.EXPERIMENTS_DIR / "comparison.csv", index=False)
     print(f"Results: {config.EXPERIMENTS_DIR}")
 
